@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Disable Bash 5.2+ patsub_replacement so '&' stays literal in HTML entity replacements.
+shopt -u patsub_replacement 2>/dev/null || true
 
-STAGE_NAME="${CYBERVISOR_STAGE_NAME:-Unknown}"
-ITERATION_COUNT="${CYBERVISOR_STAGE_ITERATION:-1}"
-MAX_ITERATIONS="${CYBERVISOR_STAGE_MAX_ITERATIONS:-1}"
-ATTEMPT="${CYBERVISOR_STAGE_ATTEMPT:-1}"
-MAX_RETRIES="${CYBERVISOR_STAGE_MAX_RETRIES:-1}"
-STAGE_SUCCESS="${CYBERVISOR_STAGE_SUCCESS:-}"
+STAGE_NAME="${HPILOT_STAGE_NAME:-Unknown}"
+ITERATION_COUNT="${HPILOT_STAGE_ITERATION:-1}"
+MAX_ITERATIONS="${HPILOT_STAGE_MAX_ITERATIONS:-1}"
+ATTEMPT="${HPILOT_STAGE_ATTEMPT:-1}"
+MAX_RETRIES="${HPILOT_STAGE_MAX_RETRIES:-1}"
+STAGE_SUCCESS="${HPILOT_STAGE_SUCCESS:-}"
 
 WORKSPACE_NAME="$(basename "$PWD")"
 if command -v md5sum >/dev/null 2>&1; then
@@ -15,7 +17,7 @@ else
   # macOS ships md5 instead of the GNU md5sum utility.
   WORKSPACE_KEY="$(printf '%s' "${PWD}" | md5 -q)"
 fi
-STATE_DIR="${HOME}/.cybervisor/hooks/state"
+STATE_DIR="${HOME}/.hpilot/hooks/state"
 BASELINE_FILE="${STATE_DIR}/baseline_${WORKSPACE_KEY}.txt"
 
 escape_html() {
@@ -63,7 +65,7 @@ get_baseline_head() {
   fi
 }
 
-HOOK_PHASE="${CYBERVISOR_HOOK_PHASE:-}"
+HOOK_PHASE="${HPILOT_HOOK_PHASE:-}"
 
 if [[ "${HOOK_PHASE}" == "before_stage" ]] || [[ -z "${STAGE_SUCCESS}" ]]; then
   STATUS_BADGE="🚀 <b>Starting</b>"

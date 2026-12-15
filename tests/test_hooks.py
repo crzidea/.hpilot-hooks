@@ -22,7 +22,7 @@ class HookTests(unittest.TestCase):
         self.bin.mkdir()
         # Keep PATH controlled so each hash utility is tested independently.
         for name in ("bash", "basename", "awk", "git", "dirname", "find",
-                     "sort", "mkdir", "mktemp", "mv", "xargs", "cat"):
+                     "sort", "mkdir", "mktemp", "mv", "xargs", "cat", "echo"):
             source = "/bin/bash" if name == "bash" else shutil.which(name)
             (self.bin / name).symlink_to(source)
         curl = self.bin / "curl"
@@ -33,13 +33,13 @@ class HookTests(unittest.TestCase):
         curl.chmod(0o755)
         credentials = self.root / "telegram.env"
         credentials.write_text(
-            'CYBERVISOR_TELEGRAM_BOT_TOKEN="test-token"\n'
-            'CYBERVISOR_TELEGRAM_CHAT_ID="test-chat"\n'
+            'HPILOT_TELEGRAM_BOT_TOKEN="test-token"\n'
+            'HPILOT_TELEGRAM_CHAT_ID="test-chat"\n'
         )
         self.capture = self.root / "request.txt"
         self.env = {
             "PATH": str(self.bin), "HOME": str(self.root),
-            "CYBERVISOR_TELEGRAM_ENV_FILE": str(credentials),
+            "HPILOT_TELEGRAM_ENV_FILE": str(credentials),
             "CAPTURE": str(self.capture), "LC_ALL": "C",
             "GIT_CONFIG_NOSYSTEM": "1",
             "GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@example.com",
@@ -63,7 +63,7 @@ class HookTests(unittest.TestCase):
 
     def baseline(self):
         key = hashlib.md5(str(self.workspace).encode()).hexdigest()
-        return self.root / ".cybervisor/hooks/state" / f"baseline_{key}.txt"
+        return self.root / ".hpilot/hooks/state" / f"baseline_{key}.txt"
 
     def exercise_hash(self, utility):
         source = shutil.which(utility)
@@ -72,7 +72,7 @@ class HookTests(unittest.TestCase):
         (self.bin / utility).symlink_to(source)
 
         # A workspace with no repositories must produce an empty baseline.
-        message = self.run_hook(CYBERVISOR_HOOK_PHASE="before_stage")
+        message = self.run_hook(HPILOT_HOOK_PHASE="before_stage")
         self.assertIn("Starting", message)
         self.assertIn("workspace &amp; &lt;test&gt;", message)
         self.assertEqual(self.baseline().read_text(), "")
@@ -85,14 +85,20 @@ class HookTests(unittest.TestCase):
             self.git(repo, "add", "file.txt")
             self.git(repo, "commit", "-m", "chore: init")
 
-        self.run_hook(CYBERVISOR_HOOK_PHASE="before_stage",
-                      CYBERVISOR_STAGE_NAME="Commit")
+        self.run_hook(HPILOT_HOOK_PHASE="before_stage",
+                      HPILOT_STAGE_NAME="Commit")
         self.assertEqual(self.baseline().read_text().splitlines(), [
             f".\t{self.git(self.workspace, 'rev-parse', 'HEAD')}",
             f"nested repo\t{self.git(nested, 'rev-parse', 'HEAD')}",
         ])
-        variables = {"CYBERVISOR_STAGE_NAME": "Commit",
-                     "CYBERVISOR_STAGE_SUCCESS": "true"}
+        variables = {
+            "HPILOT_STAGE_NAME": "Commit",
+            "HPILOT_STAGE_SUCCESS": "true",
+            "HPILOT_STAGE_ITERATION": "2",
+            "HPILOT_STAGE_MAX_ITERATIONS": "3",
+            "HPILOT_STAGE_ATTEMPT": "2",
+            "HPILOT_STAGE_MAX_RETRIES": "4",
+        }
         self.assertNotIn("Commit Report", self.run_hook(**variables))
 
         for repo in (self.workspace, nested):
@@ -100,6 +106,8 @@ class HookTests(unittest.TestCase):
             self.git(repo, "commit", "-am", "fix: handle <macOS> & Linux")
         message = self.run_hook(**variables)
         self.assertIn("Completed", message)
+        self.assertIn("<code>2/3</code>", message)
+        self.assertIn("<code>2/4</code>", message)
         self.assertIn("Commit Report", message)
         self.assertIn("<b>workspace</b>", message)
         self.assertIn("<b>nested repo</b>", message)
@@ -107,7 +115,28 @@ class HookTests(unittest.TestCase):
         self.assertIn("1 file changed, 1 insertion(+)", message)
         self.assertIn("chat_id=test-chat", message)
         self.assertIn("parse_mode=HTML", message)
-        self.assertIn("Failed", self.run_hook(CYBERVISOR_STAGE_SUCCESS="false"))
+        self.assertIn("https://api.telegram.org/bottest-token/sendMessage", message)
+        self.assertIn("Failed", self.run_hook(HPILOT_STAGE_SUCCESS="false"))
+
+    def test_default_telegram_env_path(self):
+        default_env = self.root / ".hpilot" / "telegram.env"
+        default_env.parent.mkdir(parents=True)
+        default_env.write_text(
+            'HPILOT_TELEGRAM_BOT_TOKEN="default-token"\n'
+            'HPILOT_TELEGRAM_CHAT_ID="default-chat"\n'
+        )
+        env = {k: v for k, v in self.env.items() if k != "HPILOT_TELEGRAM_ENV_FILE"}
+        result = subprocess.run(
+            ["/bin/bash", str(ROOT / "send-telegram-message.sh")],
+            input="hello hpilot\n",
+            cwd=self.workspace, env=env,
+            text=True, capture_output=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        message = self.capture.read_text()
+        self.assertIn("chat_id=default-chat", message)
+        self.assertIn("https://api.telegram.org/botdefault-token/sendMessage", message)
+        self.assertIn("hello hpilot", message)
 
     def test_macos_md5(self):
         self.exercise_hash("md5")

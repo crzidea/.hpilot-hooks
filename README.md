@@ -1,12 +1,12 @@
-# Cybervisor Hooks
+# Harness Pilot (hpilot) Hooks
 
-A collection of shell hook scripts for **Cybervisor** that handle automated stage lifecycle notifications and commit reports via Telegram.
+A collection of shell hook scripts for **Harness Pilot** (`hpilot`) that handle automated stage lifecycle notifications and commit reports via Telegram.
 
 ## 📋 Overview
 
-This repository provides lifecycle hook scripts designed to integrate Cybervisor workflow stages with Telegram notifications:
+This repository provides lifecycle hook scripts designed to integrate Harness Pilot (`hpilot`) workflow stages with Telegram notifications:
 
-- **`send-stage-notification.sh`**: Main Cybervisor hook script. Tracks stage progress (start, success, failure), iteration counts, retry attempts, and automatically generates detailed commit summaries for Git repositories modified during a "Commit" stage.
+- **`send-stage-notification.sh`**: Main Harness Pilot hook script. Tracks stage progress (start, success, failure), iteration counts, retry attempts, and automatically generates detailed commit summaries for Git repositories modified during a "Commit" stage.
 - **`send-telegram-message.sh`**: Telegram notification utility that formats and sends messages via Telegram Bot API (`curl`) using HTML formatting.
 
 ---
@@ -22,17 +22,17 @@ This repository provides lifecycle hook scripts designed to integrate Cybervisor
 
 ## 📦 Installation
 
-Clone this repository into your `~/.cybervisor/hooks` directory:
+Clone this repository into your `~/.hpilot/hooks` directory:
 
 ```bash
-mkdir -p ~/.cybervisor
-git clone https://github.com/crzidea/.cybervisor-hooks.git ~/.cybervisor/hooks
+mkdir -p ~/.hpilot
+git clone https://github.com/crzidea/.hpilot-hooks.git ~/.hpilot/hooks
 ```
 
 Ensure the scripts have execution permissions:
 
 ```bash
-chmod +x ~/.cybervisor/hooks/*.sh
+chmod +x ~/.hpilot/hooks/*.sh
 ```
 
 ---
@@ -43,37 +43,37 @@ Supports Linux and macOS, including the Bash 3.2 bundled with macOS. Requires Ba
 
 ### 1. Telegram Credentials
 
-Create a environment configuration file at `~/.cybervisor/telegram.env` (or pass a custom path via `CYBERVISOR_TELEGRAM_ENV_FILE`):
+Create an environment configuration file at `~/.hpilot/telegram.env` (or pass a custom path via `HPILOT_TELEGRAM_ENV_FILE`):
 
 ```bash
-CYBERVISOR_TELEGRAM_BOT_TOKEN="your_bot_token_here"
-CYBERVISOR_TELEGRAM_CHAT_ID="your_chat_id_here"
+HPILOT_TELEGRAM_BOT_TOKEN="your_bot_token_here"
+HPILOT_TELEGRAM_CHAT_ID="your_chat_id_here"
 ```
 
-### 2. Cybervisor Configuration (`cybervisor.yaml`)
+### 2. Harness Pilot Configuration (`~/.hpilot/config.yaml` or `hpilot.yaml`)
 
-Add the hooks to your `cybervisor.yaml` configuration file:
+Add the hooks to your `~/.hpilot/config.yaml` (or workspace `.hpilot/config.yaml` / `hpilot.yaml`) configuration file:
 
 ```yaml
 hooks:
-  before_stage: ~/.cybervisor/hooks/send-stage-notification.sh
-  after_stage: ~/.cybervisor/hooks/send-stage-notification.sh
+  before_stage: ~/.hpilot/hooks/send-stage-notification.sh
+  after_stage: ~/.hpilot/hooks/send-stage-notification.sh
 ```
 
 ### 3. Environment Variables
 
-The scripts accept the following environment variables (automatically set by Cybervisor or configured manually):
+The scripts accept the following environment variables (automatically set by Harness Pilot or configured manually):
 
 | Environment Variable | Default Value | Description |
 | :--- | :--- | :--- |
-| `CYBERVISOR_HOOK_PHASE` | `""` | Set to `before_stage` to record baseline commit states |
-| `CYBERVISOR_STAGE_NAME` | `Unknown` | Name of current Cybervisor workflow stage |
-| `CYBERVISOR_STAGE_SUCCESS` | `""` | `true`, `false`, or empty depending on stage status |
-| `CYBERVISOR_STAGE_ITERATION` | `1` | Current iteration index |
-| `CYBERVISOR_STAGE_MAX_ITERATIONS` | `1` | Total iterations for current stage |
-| `CYBERVISOR_STAGE_ATTEMPT` | `1` | Current attempt index |
-| `CYBERVISOR_STAGE_MAX_RETRIES` | `1` | Total maximum retries |
-| `CYBERVISOR_TELEGRAM_ENV_FILE` | `~/.cybervisor/telegram.env` | Path to Telegram credentials file |
+| `HPILOT_HOOK_PHASE` | `""` | Set to `before_stage` to record baseline commit states |
+| `HPILOT_STAGE_NAME` | `Unknown` | Name of current Harness Pilot workflow stage |
+| `HPILOT_STAGE_SUCCESS` | `""` | `true`, `false`, or empty depending on stage status |
+| `HPILOT_STAGE_ITERATION` | `1` | Current iteration index |
+| `HPILOT_STAGE_MAX_ITERATIONS` | `1` | Total iterations for current stage |
+| `HPILOT_STAGE_ATTEMPT` | `1` | Current attempt index |
+| `HPILOT_STAGE_MAX_RETRIES` | `1` | Total maximum retries |
+| `HPILOT_TELEGRAM_ENV_FILE` | `~/.hpilot/telegram.env` | Path to Telegram credentials file |
 
 ---
 
@@ -89,14 +89,14 @@ echo "<b>Notification:</b> Deployment complete!" | ./send-telegram-message.sh
 
 ### Stage Notification Hook
 
-Execute at the start or end of a Cybervisor stage:
+Execute at the start or end of a Harness Pilot stage:
 
 ```bash
 # Before stage starts (records Git HEAD baseline)
-CYBERVISOR_HOOK_PHASE="before_stage" CYBERVISOR_STAGE_NAME="Build" ./send-stage-notification.sh
+HPILOT_HOOK_PHASE="before_stage" HPILOT_STAGE_NAME="Build" ./send-stage-notification.sh
 
 # After stage completes
-CYBERVISOR_STAGE_NAME="Commit" CYBERVISOR_STAGE_SUCCESS="true" ./send-stage-notification.sh
+HPILOT_STAGE_NAME="Commit" HPILOT_STAGE_SUCCESS="true" ./send-stage-notification.sh
 ```
 
 ---
@@ -106,7 +106,8 @@ CYBERVISOR_STAGE_NAME="Commit" CYBERVISOR_STAGE_SUCCESS="true" ./send-stage-noti
 ```
 .
 ├── .gitignore                  # Ignore state directory
-├── send-stage-notification.sh  # Cybervisor stage notification hook
+├── send-stage-notification.sh  # Harness Pilot stage notification hook
 ├── send-telegram-message.sh    # Telegram API client script
+├── tests/                      # Unit tests for hook scripts
 └── README.md                   # Repository documentation
 ```
